@@ -1,5 +1,7 @@
 # lkd-middlewares-1-java · Pipeline de middlewares no Spring Boot 4
 
+[![CI](https://github.com/LeaoSomogyi/lkd-middlewares-1-java/actions/workflows/ci.yml/badge.svg)](https://github.com/LeaoSomogyi/lkd-middlewares-1-java/actions/workflows/ci.yml)
+
 ![Java 25](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
 ![Spring Boot 4.1](https://img.shields.io/badge/Spring%20Boot-4.1-6DB33F?logo=springboot&logoColor=white)
 ![Spring MVC](https://img.shields.io/badge/Spring-MVC-6DB33F?logo=spring&logoColor=white)

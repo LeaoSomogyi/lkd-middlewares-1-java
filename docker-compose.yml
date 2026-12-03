@@ -1,0 +1,49 @@
+name: lkd-middlewares-1-java
+
+services:
+  mongo:
+    image: mongo:8
+    restart: unless-stopped
+    volumes:
+      - mongo-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  app:
+    build: .
+    image: lkd-middlewares-1-java:local
+    ports:
+      - "8081:8080"
+    environment:
+      MONGODB_URI: mongodb://mongo:27017/lkd
+      APP_API_KEY: lkd-demo-key
+    depends_on:
+      mongo:
+        condition: service_healthy
+    # Mesmos limites no repo .NET: comparação justa
+    cpus: "2"
+    mem_limit: 1g
+
+  # Só sobe com: docker compose --profile perf run --rm k6
+  k6:
+    image: grafana/k6:latest
+    profiles: ["perf"]
+    depends_on:
+      - app
+    # A imagem roda como usuário "k6"; root evita erro de permissão ao gravar em ./perf/results
+    user: root
+    environment:
+      BASE_URL: http://app:8080
+      API_KEY: lkd-demo-key
+      STACK: spring-boot-4
+      RESULTS_DIR: /perf/results
+    volumes:
+      - ./perf:/perf
+    command: ["run", "/perf/load.js"]
+
+volumes:
+  mongo-data:

@@ -17,6 +17,15 @@ spring:
     problemdetails:
       enabled: true
 
+# Swagger/OpenAPI (padrão da série): mesmas rotas do repo .NET, habilitado sempre.
+springdoc:
+  api-docs:
+    path: /openapi/v1.json
+  swagger-ui:
+    path: /swagger
+  # Sem isto as respostas aparecem como "*/*" no documento (os controllers não declaram "produces").
+  default-produces-media-type: application/json
+
 app:
   # Chave exigida em POST/PUT/DELETE (header X-Api-Key). Sobrescreva com a env APP_API_KEY.
   api-key: ${APP_API_KEY:lkd-demo-key}

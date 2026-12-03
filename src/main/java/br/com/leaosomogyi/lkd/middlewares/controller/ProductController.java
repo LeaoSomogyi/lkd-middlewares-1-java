@@ -14,9 +14,12 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
+import br.com.leaosomogyi.lkd.middlewares.config.OpenApiConfig;
 import br.com.leaosomogyi.lkd.middlewares.dto.ProductRequest;
 import br.com.leaosomogyi.lkd.middlewares.dto.ProductResponse;
 import br.com.leaosomogyi.lkd.middlewares.service.ProductService;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import jakarta.validation.Valid;
 
 /**
@@ -44,6 +47,8 @@ public class ProductController {
     }
 
     @PostMapping
+    @ApiResponse(responseCode = "201", description = "Created", useReturnTypeSchema = true)
+    @SecurityRequirement(name = OpenApiConfig.API_KEY_SCHEME)
     public ResponseEntity<ProductResponse> create(@Valid @RequestBody ProductRequest request) {
         ProductResponse created = service.create(request);
         URI location = ServletUriComponentsBuilder.fromCurrentRequest()
@@ -54,11 +59,14 @@ public class ProductController {
     }
 
     @PutMapping("/{id}")
+    @SecurityRequirement(name = OpenApiConfig.API_KEY_SCHEME)
     public ProductResponse update(@PathVariable("id") String id, @Valid @RequestBody ProductRequest request) {
         return service.update(id, request);
     }
 
     @DeleteMapping("/{id}")
+    @ApiResponse(responseCode = "204", description = "No Content")
+    @SecurityRequirement(name = OpenApiConfig.API_KEY_SCHEME)
     public ResponseEntity<Void> delete(@PathVariable("id") String id) {
         service.delete(id);
         return ResponseEntity.noContent().build();

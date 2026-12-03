@@ -180,6 +180,13 @@ docker compose up --build
 
 A API sobe em **http://localhost:8081** (o repo .NET usa a 8082, então dá para rodar os dois juntos).
 
+**Swagger UI: http://localhost:8081/swagger** (documento OpenAPI em
+[`/openapi/v1.json`](http://localhost:8081/openapi/v1.json)). Para testar uma escrita por lá:
+
+1. Clique em **Authorize**.
+2. Informe `lkd-demo-key`, confirme em **Authorize** e feche a janela.
+3. Abra `POST /api/products`, clique em **Try it out** e em **Execute** (o corpo de exemplo já vem preenchido).
+
 | Variável | Default | Para quê |
 |---|---|---|
 | `MONGODB_URI` | `mongodb://localhost:27017/lkd` (no compose: `mongodb://mongo:27017/lkd`) | conexão com o Mongo |
@@ -293,12 +300,13 @@ Para derrubar tudo (incluindo o volume do Mongo): `docker compose down -v`.
 | 3. API Key | [`pipeline/ApiKeyInterceptor.java`](src/main/java/br/com/leaosomogyi/lkd/middlewares/pipeline/ApiKeyInterceptor.java) | `HandlerInterceptor.preHandle`. GET passa; POST/PUT/PATCH/DELETE exigem `X-Api-Key` (comparação em tempo constante). Chave inválida: lança `InvalidApiKeyException`. |
 | Registro dos interceptors | [`config/WebConfig.java`](src/main/java/br/com/leaosomogyi/lkd/middlewares/config/WebConfig.java) | `WebMvcConfigurer.addInterceptors` com path pattern `/api/**` e ordem explícita. |
 | 4. Exceções em ProblemDetail | [`pipeline/GlobalExceptionHandler.java`](src/main/java/br/com/leaosomogyi/lkd/middlewares/pipeline/GlobalExceptionHandler.java) | `@RestControllerAdvice` estendendo `ResponseEntityExceptionHandler`. 404/401/500 + validação (400) e enriquecimento de todo ProblemDetail com `type`, `instance` e `correlationId`. |
+| OpenAPI / Swagger | [`config/OpenApiConfig.java`](src/main/java/br/com/leaosomogyi/lkd/middlewares/config/OpenApiConfig.java) | Bean `OpenAPI` (título, versão, esquema `ApiKey`). Só as escritas levam `@SecurityRequirement`; o resto o springdoc deduz dos controllers em runtime. Os Filters também envolvem a UI; os interceptors (`/api/**`) não. |
 | Trace por requisição | [`pipeline/PipelineTrace.java`](src/main/java/br/com/leaosomogyi/lkd/middlewares/pipeline/PipelineTrace.java) | Lista guardada em `request.setAttribute("pipeline.trace", ...)`. |
 | Endpoints didáticos | [`controller/PipelineController.java`](src/main/java/br/com/leaosomogyi/lkd/middlewares/controller/PipelineController.java) | `/api/pipeline/trace` e `/api/pipeline/boom`. |
 | CRUD | [`controller/ProductController.java`](src/main/java/br/com/leaosomogyi/lkd/middlewares/controller/ProductController.java) | Controller "limpo": sem try/catch, sem checar header, sem medir tempo. |
 | Regras | [`service/ProductService.java`](src/main/java/br/com/leaosomogyi/lkd/middlewares/service/ProductService.java) | Valida ObjectId, lança `ProductNotFoundException`, trunca `createdAt` em milissegundos. |
 | Persistência | [`repository/ProductRepository.java`](src/main/java/br/com/leaosomogyi/lkd/middlewares/repository/ProductRepository.java) / [`domain/Product.java`](src/main/java/br/com/leaosomogyi/lkd/middlewares/domain/Product.java) / [`config/MongoConfig.java`](src/main/java/br/com/leaosomogyi/lkd/middlewares/config/MongoConfig.java) | `MongoRepository`, mapeamento `decimal128` e remoção do `_class`. |
-| Configuração | [`application.yml`](src/main/resources/application.yml) | `spring.mongodb.uri`, `app.api-key`, `spring.mvc.problemdetails.enabled`, pattern de log com `%X{correlationId}`. |
+| Configuração | [`application.yml`](src/main/resources/application.yml) | rotas do springdoc, `spring.mongodb.uri`, `app.api-key`, `spring.mvc.problemdetails.enabled`, pattern de log com `%X{correlationId}`. |
 
 ---
 
@@ -368,6 +376,7 @@ Tomcat
 | Exceções globais | `@RestControllerAdvice` + `ResponseEntityExceptionHandler` | `IExceptionHandler` + `UseExceptionHandler()` |
 | Problem Details | `ProblemDetail` + `spring.mvc.problemdetails.enabled` | `AddProblemDetails()` / `ProblemDetails` |
 | Validação | Bean Validation (`@Valid`, `@NotBlank`, `@Positive`) | DataAnnotations + `[ApiController]` |
+| OpenAPI / Swagger | `springdoc-openapi` (comunidade, gera por reflexão em runtime) | `Microsoft.AspNetCore.OpenApi` (nativo) + Swagger UI do Swashbuckle |
 | Config | `application.yml` + env (`APP_API_KEY`) | `appsettings.json` + env (`App__ApiKey`) |
 | Mongo | Spring Data `MongoRepository` | `MongoDB.Driver` + repository manual |
 | Testes de API | `@WebMvcTest` + `MockMvc` + `@MockitoBean` | `WebApplicationFactory<Program>` + xUnit |
@@ -376,7 +385,7 @@ Tomcat
 
 ## 7. Testes
 
-Os testes usam **`@WebMvcTest`**, um *slice* que sobe só a camada web: Filters, Interceptors,
+Os testes do pipeline e do CRUD usam **`@WebMvcTest`**, um *slice* que sobe só a camada web: Filters, Interceptors,
 `@RestControllerAdvice` e Controllers. O `ProductService` é substituído por um mock com **`@MockitoBean`** (no
 Boot 4 o antigo `@MockBean` foi removido). Não precisa de Mongo e o MockMvc aplica os Servlet Filters na
 mesma ordem do app real.
@@ -384,6 +393,7 @@ mesma ordem do app real.
 | Teste | Cobre |
 |---|---|
 | [`PipelineTest`](src/test/java/br/com/leaosomogyi/lkd/middlewares/pipeline/PipelineTest.java) | correlation id gerado/propagado/sanitizado, `X-Elapsed-Ms`, 401 sem/errada API key, 500 ProblemDetail sem vazamento, ordem do trace |
+| [`OpenApiTest`](src/test/java/br/com/leaosomogyi/lkd/middlewares/config/OpenApiTest.java) | (`@SpringBootTest`, também sem Mongo) documento e UI sem API key, `security` só nas escritas, assets passando pelos Filters, 404 de recurso estático e trace inalterados |
 | [`ProductControllerTest`](src/test/java/br/com/leaosomogyi/lkd/middlewares/controller/ProductControllerTest.java) | formato JSON, 201 + Location, 400 com `errors`, 404 ProblemDetail, PUT/DELETE, `/health` |
 
 Com JDK 25 e Maven 3.9 instalados:
@@ -400,7 +410,8 @@ docker run --rm -v "$PWD":/workspace -w /workspace maven:3.9-eclipse-temurin-25 
 
 > O build da imagem (`Dockerfile`) usa `-DskipTests` de propósito: a imagem não depende de nada além do código.
 
-> **Por que `@WebMvcTest` e não `@SpringBootTest`?** Porque o assunto é o pipeline web. No Boot 4 o
+> **Por que `@WebMvcTest` na maioria?** Porque o assunto é o pipeline web. (O `OpenApiTest` é a exceção: o
+> slice não carrega as auto-configurações do springdoc.) No Boot 4 o
 > `@WebMvcTest` mora em `org.springframework.boot.webmvc.test.autoconfigure` e vem do
 > `spring-boot-starter-webmvc-test`. Como o slice não carrega auto-configurações de Mongo, não é preciso
 > excluir nada.
@@ -468,7 +479,7 @@ lkd-middlewares-1-java/
     ├── main/
     │   ├── java/br/com/leaosomogyi/lkd/middlewares/
     │   │   ├── LkdMiddlewaresApplication.java
-    │   │   ├── config/             # WebConfig (interceptors), MongoConfig (sem _class)
+    │   │   ├── config/             # WebConfig (interceptors), MongoConfig (sem _class), OpenApiConfig
     │   │   ├── controller/         # ProductController, PipelineController, HealthController
     │   │   ├── domain/             # Product (@Document "products")
     │   │   ├── dto/                # ProductRequest, ProductResponse, TraceResponse, ProductMapper
@@ -478,6 +489,7 @@ lkd-middlewares-1-java/
     │   └── resources/
     │       └── application.yml
     └── test/java/br/com/leaosomogyi/lkd/middlewares/
+        ├── config/OpenApiTest.java
         ├── controller/ProductControllerTest.java
         └── pipeline/PipelineTest.java
 ```
